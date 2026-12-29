@@ -2,59 +2,31 @@
 <div class="row">
  <div class="col-lg-12">
 
-<h4>Как запустить команду на этом устройстве</h4>
-<p>ID этого устройства в таблице <code>lgsmarthinq_devices</code>: <b>&laquo;<#ID#>&raquo;</b>
-(это <code>$device_id</code> в примерах, не путать с <code>deviceId</code> из API LG).</p>
+<#LANG_LGSMARTHINQ_HELP_TPL_TITLE#>
+<#LANG_LGSMARTHINQ_HELP_TPL_ID_BEFORE#><#ID#><#LANG_LGSMARTHINQ_HELP_TPL_ID_AFTER#>
 
-<p><b>1. Через связанное свойство объекта</b> (без кода, из сценария/голосового навыка/крона).
-На вкладке &laquo;<#LANG_DATA#>&raquo; у значения <code>command</code> или <code>status</code>
-указывается внешний <code>LINKED_OBJECT</code>/<code>LINKED_PROPERTY</code>, дальше:</p>
-<pre>sg("washer.command", "Start");          // запустить программу из washer.Programm
+<#LANG_LGSMARTHINQ_HELP_TPL_1#>
+<pre>sg("washer.command", "Start");          <#LANG_LGSMARTHINQ_HELP_TPL_COMMENT_START#>
 sg("washer.command", "Stop");
-sg("washer.command", "Pause");           // пауза (то же OperationStop, состояние PAUSE)
-sg("washer.command", "Resume");          // продолжить из паузы
-sg("washer.command", "StartSmartMode");      // умный режим из конфига модели (если есть)
+sg("washer.command", "Pause");           <#LANG_LGSMARTHINQ_HELP_TPL_COMMENT_PAUSE#>
+sg("washer.command", "Resume");          <#LANG_LGSMARTHINQ_HELP_TPL_COMMENT_RESUME#>
+sg("washer.command", "StartSmartMode");      <#LANG_LGSMARTHINQ_HELP_TPL_COMMENT_SMART#>
 sg("washer.command", "WakeUp");
 sg("washer.command", "Off");
-sg("washer.command", "SetCustomProgramm");   // прописать свою программу без старта
-sg("washer.command", "StartCustomProgramm"); // прописать и сразу запустить свою программу
-// либо
+sg("washer.command", "SetCustomProgramm");   <#LANG_LGSMARTHINQ_HELP_TPL_COMMENT_SET_CUSTOM#>
+sg("washer.command", "StartCustomProgramm"); <#LANG_LGSMARTHINQ_HELP_TPL_COMMENT_START_CUSTOM#>
+<#LANG_LGSMARTHINQ_HELP_TPL_COMMENT_OR#>
 sg("washer.status", 1);   // = Start
 sg("washer.status", 0);   // = Stop</pre>
-<p>Перед <code>Start</code>/<code>StartCustomProgramm</code> на объекте должно быть выставлено
-свойство <code>Programm</code> — код курса (список кодов для этого устройства — ниже). Для кастомной программы
-дополнительно читаются <code>SetWash</code>, <code>SetSpinSpeed</code>, <code>SetWaterTemp</code>,
-<code>SetRinseOption</code>, <code>SetReserve_Time_H</code>, <code>SetReserve_Time_M</code>,
-<code>SetLoadItem</code>, <code>SetOption1</code>, <code>SetOption2</code>,
-<code>SetSmartCourse</code> с того же внешнего объекта.</p>
+<#LANG_LGSMARTHINQ_HELP_TPL_2#>
 
-<p><b>2. Прямой вызов метода модуля</b> (из сценария/крона/другого модуля, без <code>sg</code>/<code>gg</code>):
-<code>start_wash</code>, <code>stop_wash</code>, <code>wake_up_device</code>, <code>power_off_device</code>,
-<code>set_custom_program</code>, <code>start_smart_mode</code>, <code>pause_wash</code>, <code>resume_wash</code>. Конкретные вызовы с кодами курсов и параметрами этого устройства — в разделе
-&laquo;Примеры вызова&raquo; ниже.</p>
+<#LANG_LGSMARTHINQ_HELP_TPL_3#>
 
-<p><b>3. Кнопка на вкладке &laquo;<#LANG_GENERAL#>&raquo;</b> этой карточки — поле с кодом
-программы и кнопки &laquo;Старт&raquo;/&laquo;Стоп&raquo;, для быстрой проверки руками.</p>
+<#LANG_LGSMARTHINQ_HELP_TPL_4#>
 
-<p><b>Что делает <code>start_wash()</code>.</b> Если по последнему опросу включена защита от детей
-(<code>ChildLock</code>) — ничего не отправляет (снять её можно только на самой машинке). Иначе шлёт
-<code>WakeUp</code> и ждёт до 20 с, пока машинка выйдет из режима ожидания (<code>Standby</code>), после чего шлёт
-Start. Умный курс сначала скачивается в машинку (<code>washer/courseUpdate</code> и ожидание по
-<code>washer/workList</code>), как в приложении LG; если скачивание не удалось, Start не отправляется. Данные команды
-Start собираются по шаблону <code>OperationStart.data</code> из конфигурации модели: каждый слот <code>{{...}}</code>
-берётся из <code>$params</code>, иначе из значений курса по умолчанию, иначе 0. У умного курса слот <code>Course</code> —
-это базовый курс из его записи, а <code>SmartCourse</code> — его id. <code>Option1</code>/<code>Option2</code>, если не заданы
-числом, собираются из флагов курса.</p>
-<p class="help-block">Если передать <code>$params</code> для <i>встроенного</i> курса, перед стартом дополнительно уходит
-<code>washer/courseUpdate</code> (запись пользовательской программы в слот курса) — на моделях без слота
-&laquo;Моя программа&raquo; это может перезаписать обычный курс, поэтому для встроенных курсов безопаснее
-вызывать без <code>$params</code>.</p>
-<p><b>Диагностика и статус.</b> Опрос пишет в свойства устройства поле <code>ApiError</code> (причина, если LG не отвечает:
-<code>0009</code> — устройство не зарегистрировано, <code>0106</code> — не в сети, <code>0011</code> — им управляет другой
-пользователь) и <code>MissingCount</code>; если устройства нет в списке аккаунта LG 3 опроса подряд, в <code>ApiError</code>
-пишется, что оно удалено или перепривязано. Кнопка &laquo;Диагностика&raquo; на вкладке &laquo;<#LANG_GENERAL#>&raquo;
-сохраняет сырые ответы ThinQ2 (<code>network-status</code>, <code>energy-history</code>) в
-<code>modules/LGsmartthinq/LGAPI_probe_*.json</code> — формат этих ответов в документации приложения не раскрыт.</p>
+<#LANG_LGSMARTHINQ_HELP_TPL_START_WASH#>
+<#LANG_LGSMARTHINQ_HELP_TPL_CUSTOM_NOTE#>
+<#LANG_LGSMARTHINQ_HELP_TPL_DIAG#>
 
 <hr>
 
@@ -62,7 +34,7 @@ Start собираются по шаблону <code>OperationStart.data</code> 
 [#HELP_HTML#]
 
 <hr>
-<p>Подробности и ссылки на код — в <code>README.md</code> в корне репозитория.</p>
+<#LANG_LGSMARTHINQ_HELP_TPL_MORE#>
 
  </div>
 </div>

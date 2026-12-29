@@ -30,31 +30,31 @@
 [#if ID!=""#]
 <!-- Управление напрямую, без сценария (кнопки отправляют эту же форму; wash_action обрабатывается в edit.inc.php) -->
 <div class="form-group">
- <label class="col-lg-3 control-label">Управление:</label>
+ <label class="col-lg-3 control-label"><#LANG_LGSMARTHINQ_CONTROL_LABEL#></label>
  <div class="col-lg-9">
   [#if COURSE_OPTIONS#]
   <select name="wash_course" class="form-control" style="width:340px;display:inline-block">[#COURSE_OPTIONS#]</select>
   [#else#]
-  <input type="text" name="wash_course" placeholder="код программы (Course)" class="form-control" style="width:200px;display:inline-block">
+  <input type="text" name="wash_course" placeholder="<#LANG_LGSMARTHINQ_COURSE_PLACEHOLDER#>" class="form-control" style="width:200px;display:inline-block">
   [#endif#]
-  <button type="submit" name="wash_action" value="start" class="btn btn-success">Старт</button>
-  <button type="submit" name="wash_action" value="stop" class="btn btn-danger">Стоп</button>
-  <button type="submit" name="wash_action" value="pause" class="btn btn-warning">Пауза</button>
-  <button type="submit" name="wash_action" value="resume" class="btn btn-primary" title="Работает только из состояния PAUSE">Продолжить</button>
-  <button type="submit" name="wash_action" value="wake" class="btn btn-default">Разбудить</button>
-  <button type="submit" name="wash_action" value="off" class="btn btn-default" onclick="return confirm('Выключить питание машинки командой PowerOff?');">Выключить</button>
-  [#if HAS_SMART_MODE#]<button type="submit" name="wash_action" value="smart" class="btn btn-info">Умный режим</button>[#endif#]
-  <button type="submit" name="wash_action" value="probe" class="btn btn-default" title="Сырые ответы ThinQ2: состояние сети и история энергопотребления">Диагностика</button>
+  <button type="submit" name="wash_action" value="start" class="btn btn-success"><#LANG_LGSMARTHINQ_BTN_START#></button>
+  <button type="submit" name="wash_action" value="stop" class="btn btn-danger"><#LANG_LGSMARTHINQ_BTN_STOP#></button>
+  <button type="submit" name="wash_action" value="pause" class="btn btn-warning"><#LANG_LGSMARTHINQ_BTN_PAUSE#></button>
+  <button type="submit" name="wash_action" value="resume" class="btn btn-primary" title="<#LANG_LGSMARTHINQ_RESUME_HINT#>"><#LANG_LGSMARTHINQ_BTN_RESUME#></button>
+  <button type="submit" name="wash_action" value="wake" class="btn btn-default"><#LANG_LGSMARTHINQ_BTN_WAKE#></button>
+  <button type="submit" name="wash_action" value="off" class="btn btn-default" onclick="return confirm('<#LANG_LGSMARTHINQ_CONFIRM_OFF#>');"><#LANG_LGSMARTHINQ_BTN_OFF#></button>
+  [#if HAS_SMART_MODE#]<button type="submit" name="wash_action" value="smart" class="btn btn-info"><#LANG_LGSMARTHINQ_BTN_SMART#></button>[#endif#]
+  <button type="submit" name="wash_action" value="probe" class="btn btn-default" title="<#LANG_LGSMARTHINQ_PROBE_HINT#>"><#LANG_LGSMARTHINQ_BTN_DIAG#></button>
   <br>
-  [#if WASH_RESULT="started"#]<span class="text-success">Команда "старт" отправлена</span>[#endif#]
-  [#if WASH_RESULT="stopped"#]<span class="text-success">Команда "стоп" отправлена</span>[#endif#]
-  [#if WASH_RESULT="paused"#]<span class="text-success">Команда "пауза" отправлена</span>[#endif#]
-  [#if WASH_RESULT="resumed"#]<span class="text-success">Команда "продолжить" обработана (отправляется только если машинка на паузе; причина отказа пишется в лог при включённом режиме отладки)</span>[#endif#]
-  [#if WASH_RESULT="woken"#]<span class="text-success">Команда "разбудить" отправлена</span>[#endif#]
-  [#if WASH_RESULT="off"#]<span class="text-success">Команда "выключить" (PowerOff) отправлена</span>[#endif#]
-  [#if WASH_RESULT="smart"#]<span class="text-success">Команда "умный режим" отправлена</span>[#endif#]
-  [#if WASH_RESULT="probed"#]<span class="text-success">Ответы сохранены в LGAPI_probe_*.json рядом с модулем:</span>[#endif#]
-  [#if WASH_WARNING_REMOTE_OFF#]<br><span class="text-warning">На панели машинки выключен «Удалённый запуск»: «Стоп» и «Пауза» в этом режиме машинка принимает, но не выполняет. Включите «Удалённый запуск» кнопкой на машинке. «Старт» и «Продолжить» от него не зависят.</span>[#endif#]
+  [#if WASH_RESULT="started"#]<span class="text-success"><#LANG_LGSMARTHINQ_RESULT_STARTED#></span>[#endif#]
+  [#if WASH_RESULT="stopped"#]<span class="text-success"><#LANG_LGSMARTHINQ_RESULT_STOPPED#></span>[#endif#]
+  [#if WASH_RESULT="paused"#]<span class="text-success"><#LANG_LGSMARTHINQ_RESULT_PAUSED#></span>[#endif#]
+  [#if WASH_RESULT="resumed"#]<span class="text-success"><#LANG_LGSMARTHINQ_RESULT_RESUMED#></span>[#endif#]
+  [#if WASH_RESULT="woken"#]<span class="text-success"><#LANG_LGSMARTHINQ_RESULT_WOKEN#></span>[#endif#]
+  [#if WASH_RESULT="off"#]<span class="text-success"><#LANG_LGSMARTHINQ_RESULT_OFF#></span>[#endif#]
+  [#if WASH_RESULT="smart"#]<span class="text-success"><#LANG_LGSMARTHINQ_RESULT_SMART#></span>[#endif#]
+  [#if WASH_RESULT="probed"#]<span class="text-success"><#LANG_LGSMARTHINQ_RESULT_PROBED#></span>[#endif#]
+  [#if WASH_WARNING_REMOTE_OFF#]<br><span class="text-warning"><#LANG_LGSMARTHINQ_WARNING_REMOTE_OFF#></span>[#endif#]
   [#if PROBE_RESULT#]<pre style="max-height:300px;overflow:auto">[#PROBE_RESULT#]</pre>[#endif#]
  </div>
 </div>

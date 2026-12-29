@@ -1,7 +1,15 @@
 <?php
 
+if (!function_exists('lg_smartthinq_text')) {
+    include_once __DIR__ . '/LGsmartthinq_text.inc.php';
+}
+
 class LGAPI
 {
+    private function t($key, $default = '')
+    {
+        return lg_smartthinq_text('LGSMARTHINQ_' . $key, $default);
+    }
 
     private $access_token;
     private $redirected_url;
@@ -45,16 +53,6 @@ class LGAPI
     private $last_error_message = Null;
     # коды returnCd/resultCode, для которых повтор запроса бессмысленнен - ошибка не временная
     private $NON_RETRYABLE_RETURN_CODES = array('0009', '0011');
-    private $RETURN_CODE_MESSAGES = array(
-        '0009' => 'Device does not exist (deviceId не зарегистрирован в этом LG-аккаунте - устройство могли удалить/перепривязать)',
-        '0011' => 'Устройством сейчас управляет другой пользователь (повторить позже)',
-        '0102' => 'Токен доступа устарел',
-        '0111' => 'Устройство не успело ответить на команду (команда, скорее всего, дошла - результат видно по состоянию)',
-        '0106' => 'Устройство не в сети (выключено из розетки или нет Wi-Fi)',
-        '9000' => 'Нет питания или связи с устройством',
-        '9003' => 'Не удалось создать сессию',
-        '9999' => 'Прочая ошибка шлюза LG',
-    );
     private $config_memo = array();
     private $state_error_code = Null;
     const STANDBY_ON = '@CP_ON_EN_W';
@@ -1460,7 +1458,17 @@ class LGAPI
 
     function return_code_message($code)
     {
-        return isset($this->RETURN_CODE_MESSAGES[$code]) ? $this->RETURN_CODE_MESSAGES[$code] : "неизвестный код ответа LG API";
+        $messages = array(
+            '0009' => $this->t('ERR_0009', 'Device does not exist (deviceId is not registered in this LG account - the device may have been removed or relinked)'),
+            '0011' => $this->t('ERR_0011', 'Another user is controlling the device right now (try again later)'),
+            '0102' => $this->t('ERR_0102', 'Access token is stale'),
+            '0111' => $this->t('ERR_0111', 'The device did not respond to the command in time (the command most likely arrived - see the state)'),
+            '0106' => $this->t('ERR_0106', 'Device is offline (unplugged or no Wi-Fi)'),
+            '9000' => $this->t('ERR_9000', 'No power or connection to the device'),
+            '9003' => $this->t('ERR_9003', 'Failed to create a session'),
+            '9999' => $this->t('ERR_9999', 'Other LG gateway error'),
+        );
+        return isset($messages[$code]) ? $messages[$code] : $this->t('ERR_UNKNOWN', 'Unknown LG API response code');
     }
 
     function get_last_error_code()

@@ -1,5 +1,9 @@
 <?php
 
+if (!function_exists('lg_smartthinq_text')) {
+    include_once __DIR__ . '/LGsmartthinq_text.inc.php';
+}
+
 /**
  * Описание работы устройства по конфигурации модели (LGAPI_configuration_<deviceType>.json).
  * Всё, что зависит от модели (команды, курсы, параметры, поля опроса), строится из JSON,
@@ -8,6 +12,17 @@
  */
 class LGHelp
 {
+    private static function t($key, $default = '')
+    {
+        return lg_smartthinq_text('LGSMARTHINQ_' . $key, $default);
+    }
+
+    private static function current_language()
+    {
+        $lang = defined('SETTINGS_SITE_LANGUAGE') ? strtolower((string)SETTINGS_SITE_LANGUAGE) : 'en';
+        return $lang === 'ua' ? 'uk' : $lang;
+    }
+
     # действие из ControlWifi.action => публичный метод модуля LGsmartthinq
     private static $ACTION_METHODS = array(
         'OperationStart' => 'start_wash',
@@ -175,14 +190,9 @@ class LGHelp
     private static function alert($type)
     {
         if (!self::valid_type($type)) {
-            return '<div class="alert alert-warning">Тип устройства (<code>deviceType</code>) ещё неизвестен: '
-                . 'он записывается на вкладке &laquo;Данные&raquo; после первого опроса устройства демоном '
-                . '<code>scripts/cycle_LGsmartthinq.php</code>.</div>';
+            return self::t('HELP_ALERT_UNKNOWN_TYPE', '<div class="alert alert-warning">The device type (<code>deviceType</code>) is not known yet: it is written to the <code>Data</code> tab after the first poll by the module daemon <code>scripts/cycle_LGsmartthinq.php</code>.</div>');
         }
-        return '<div class="alert alert-warning">Для типа устройства <code>' . self::esc($type) . '</code> нет корректного файла '
-            . '<code>LGAPI_configuration_' . self::esc($type) . '.json</code> ни в <code>modules/LGsmartthinq/docs/</code>, ни в '
-            . '<code>modules/LGsmartthinq/</code> (во второй каталог модуль кладёт его сам после первого '
-            . 'обращения к устройству).</div>';
+        return sprintf(self::t('HELP_ALERT_NO_CONFIG', '<div class="alert alert-warning">For device type <code>%s</code> there is no valid <code>LGAPI_configuration_%s.json</code> file in <code>modules/LGsmartthinq/docs/</code> or <code>modules/LGsmartthinq/</code> (the module downloads it into the second directory after the first request to the device).</div>'), self::esc($type), self::esc($type));
     }
 
     # Тяжёлая часть: разбор конфигурации и пакета локализации, сборка HTML. Возвращает array(body, options, smart) или null.
@@ -205,6 +215,7 @@ class LGHelp
                 . self::section_monitoring($config),
             'options' => self::options_html($config),
             'smart' => !empty($config['SmartMode']),
+            '_lang' => self::current_language(),
         );
     }
 
@@ -258,7 +269,8 @@ class LGHelp
         clearstatcache(true, $file);
         if (is_readable($file) && filemtime($file) >= $newest) {
             $data = json_decode(file_get_contents($file), true);
-            if (is_array($data) && isset($data['body'], $data['options'], $data['smart'])) {
+            if (is_array($data) && isset($data['body'], $data['options'], $data['smart'], $data['_lang'])
+                && $data['_lang'] === self::current_language()) {
                 return $data;
             }
         }
@@ -297,21 +309,23 @@ class LGHelp
         if ($template === false) {
             return null;
         }
-        $lang = function ($name, $default) {
-            return defined($name) ? constant($name) : $default;
-        };
+        $general = self::esc(self::t('TAB_GENERAL', 'General'));
+        $data_label = self::esc(self::t('TAB_DATA', 'Data'));
+        $help_label = self::esc(self::t('TAB_HELP', 'How it works'));
+        $template = preg_replace_callback('/<#LANG_([A-Z0-9_]+)#>/', function ($m) {
+            return lg_smartthinq_text($m[1], $m[0]);
+        }, $template);
         $data = self::cached($type);
         $body = $data === null ? self::alert((string)$type) : str_replace(self::TOKEN, (string)$device_id, $data['body']);
-        $general = self::esc($lang('LANG_GENERAL', 'Общие'));
         $intro = str_replace(
-            array('<#ID#>', '<#LANG_DATA#>', '<#LANG_GENERAL#>', '[#HELP_HTML#]'),
-            array((string)$device_id, self::esc($lang('LANG_DATA', 'Данные')), $general, $body),
+            array('<#ID#>', '[#HELP_HTML#]'),
+            array((string)$device_id, $body),
             $template
         );
         $href = '?data_source=' . rawurlencode($data_source) . '&view_mode=edit_lgsmarthinq_devices&id=' . $device_id . '&tab=';
         $nav = '<ul class="nav nav-tabs"><li><a href="' . self::esc($href) . '">' . $general . '</a></li>'
-            . '<li><a href="' . self::esc($href) . 'data">' . self::esc($lang('LANG_DATA', 'Данные')) . '</a></li>'
-            . '<li class="active"><a href="' . self::esc($href) . 'help">Описание работы</a></li></ul>';
+            . '<li><a href="' . self::esc($href) . 'data">' . $data_label . '</a></li>'
+            . '<li class="active"><a href="' . self::esc($href) . 'help">' . $help_label . '</a></li></ul>';
         return ((string)$title !== '' ? '<h4>' . self::esc($title) . '</h4>' : '') . $nav . '&nbsp;<br/>' . $intro;
     }
 
@@ -350,7 +364,7 @@ class LGHelp
 
     private static function section_info($config, $type, $source)
     {
-        $html = '<h4>Устройство: тип ' . self::esc($type) . '</h4>';
+        $html = sprintf(self::t('HELP_DEVICE_TYPE', '<h4>Device: type %s</h4>'), self::esc($type));
         $info = $config['Info'] ?? array();
         if ($info) {
             $parts = array();
@@ -361,14 +375,12 @@ class LGHelp
             }
             $html .= '<p>' . implode(' &nbsp;|&nbsp; ', $parts) . '</p>';
         }
-        $html .= '<p class="help-block">Всё ниже построено из <code>' . self::esc($source) . '</code>. Подписи: '
-            . (self::$pack
-                ? 'языковой пакет LG (<code>LGAPI_localization_' . self::esc($type) . '.json</code>'
-                    . (self::$pack_lang !== '' ? ', язык ' . self::esc(self::$pack_lang) : '') . ') '
-                    . 'и встроенный русский словарь для тех ключей, где в пакете нет русского текста'
-                : 'встроенный русский словарь (языковой пакет LG ещё не сохранён — модуль скачивает его при опросе '
-                    . 'устройства демоном)')
-            . '; перевод словаря сделан по смыслу, не официальный. Исходный ключ LG виден во всплывающей подсказке.</p>';
+        $labels = self::$pack
+            ? sprintf(self::t('HELP_INFO_PACK', 'LG language pack (<code>LGAPI_localization_%s.json</code>%s) and the built-in Russian dictionary for keys where the pack has no Russian text'),
+                self::esc($type), (self::$pack_lang !== '' ? sprintf(self::t('HELP_INFO_PACK_LANG', ', language %s'), self::esc(self::$pack_lang)) : ''))
+            : self::t('HELP_INFO_BUILTIN', 'the built-in Russian dictionary (the LG language pack is not saved yet — the module downloads it while polling the device with the daemon)');
+        $html .= sprintf(self::t('HELP_INFO_FROM', '<p class="help-block">Everything below is built from <code>%s</code>. Labels: %s; the dictionary translation is by meaning, not official. The original LG key is visible in the tooltip.</p>'),
+            self::esc($source), $labels);
         return $html;
     }
 
@@ -376,45 +388,52 @@ class LGHelp
     {
         $cfg = $config['Config'] ?? array();
         $parts = array();
-        $names = array('defaultCourseId' => 'курс по умолчанию', 'defaultSmartCourseId' => 'умный курс по умолчанию',
-            'tubCleanCourseId' => 'курс очистки барабана', 'maxDownloadCourseNum' => 'умных курсов в памяти машинки одновременно');
+        $names = array(
+            'defaultCourseId' => self::t('HELP_CONFIG_DEFAULT_COURSE', 'default course'),
+            'defaultSmartCourseId' => self::t('HELP_CONFIG_DEFAULT_SMART', 'default smart course'),
+            'tubCleanCourseId' => self::t('HELP_CONFIG_TUB_CLEAN', 'drum clean course'),
+            'maxDownloadCourseNum' => self::t('HELP_CONFIG_MAX_SMART', 'smart courses stored in the washer at once'),
+        );
         foreach ($names as $key => $title) {
             if (isset($cfg[$key])) {
                 $parts[] = $title . ': <b>' . self::esc($cfg[$key]) . '</b>';
             }
         }
         if (isset($cfg['standbyEnable'])) {
-            $parts[] = 'режим ожидания (нужен WakeUp перед командой): <b>' . ($cfg['standbyEnable'] ? 'есть' : 'нет') . '</b>';
+            $parts[] = sprintf(self::t('HELP_CONFIG_STANDBY', 'standby mode (WakeUp needed before a command): <b>%s</b>'),
+                $cfg['standbyEnable'] ? self::t('HELP_YES', 'yes') : self::t('HELP_NO', 'no'));
         }
         return $parts ? '<p>' . implode(' &nbsp;|&nbsp; ', $parts) . '</p>' : '';
     }
 
     private static function section_commands($config)
     {
-        $html = '<h4>Команды, которые умеет это устройство</h4>';
+        $html = self::t('HELP_COMMANDS_TITLE', '<h4>Commands supported by this device</h4>');
         $actions = $config['ControlWifi']['action'] ?? array();
         if (!$actions) {
-            return $html . '<p>В конфиге нет <code>ControlWifi.action</code> — управление этим типом через модуль не описано.</p>';
+            return $html . self::t('HELP_COMMANDS_NO_ACTION', '<p>No <code>ControlWifi.action</code> in the config — control of this device type via the module is not described.</p>');
         }
-        $html .= '<table class="table table-striped"><tr><th>Действие</th><th>cmd / cmdOpt / value</th>'
-            . '<th>Метод модуля</th><th>С данными</th></tr>';
+        $html .= '<table class="table table-striped"><tr><th>' . self::esc(self::t('HELP_TH_ACTION', 'Action')) . '</th><th>'
+            . self::esc(self::t('HELP_TH_CMD', 'cmd / cmdOpt / value')) . '</th><th>'
+            . self::esc(self::t('HELP_TH_METHOD', 'Module method')) . '</th><th>'
+            . self::esc(self::t('HELP_TH_DATA', 'With data')) . '</th></tr>';
         $smart = self::smart_actions($config);
         foreach ($actions as $name => $action) {
             $method = self::$ACTION_METHODS[$name] ?? null;
             if (!$method && isset($smart[$name])) {
-                $method = 'start_smart_mode (режим ' . $smart[$name] . ')';
+                $method = sprintf(self::t('HELP_METHOD_SMART', 'start_smart_mode (mode %s)'), $smart[$name]);
             }
             if ($name == 'OperationStop') {
-                $method = 'stop_wash = pause_wash (пауза)';
+                $method = self::t('HELP_METHOD_STOP', 'stop_wash = pause_wash (pause)');
             }
             if ($name == 'OperationStart') {
-                $method = 'start_wash; resume_wash (продолжить из PAUSE)';
+                $method = self::t('HELP_METHOD_START', 'start_wash; resume_wash (resume from PAUSE)');
             }
             $call = array_filter(array($action['cmd'] ?? '', $action['cmdOpt'] ?? '', $action['value'] ?? ''), 'strlen');
             $html .= '<tr><td><code>' . self::esc($name) . '</code></td><td>'
                 . ($call ? self::esc(implode(' / ', $call)) : '—')
-                . '</td><td>' . ($method ? '<code>' . self::esc($method) . '</code>' : 'нет (модулем напрямую не вызывается)')
-                . '</td><td>' . (isset($action['data']) ? 'да' : 'нет') . '</td></tr>';
+                . '</td><td>' . ($method ? '<code>' . self::esc($method) . '</code>' : self::esc(self::t('HELP_METHOD_NONE', 'no (not called by the module directly)')))
+                . '</td><td>' . (isset($action['data']) ? self::esc(self::t('HELP_YES_DATA', 'yes')) : self::esc(self::t('HELP_NO_DATA', 'no'))) . '</td></tr>';
         }
         $html .= '</table>';
         $has_pause = false;
@@ -425,12 +444,8 @@ class LGHelp
         }
         if (!$has_pause) {
             $stop = isset($actions['OperationStop']);
-            $html .= '<p class="help-block">Отдельных действий &laquo;пауза&raquo;/&laquo;продолжить&raquo; в <code>ControlWifi.action</code> '
-                . 'этой модели нет. ' . ($stop ? 'По коду приложения LG кнопка &laquo;Пауза&raquo; отправляет то же <code>OperationStop</code> '
-                . '(в модуле это <code>stop_wash</code> / команда <code>Stop</code>): машинка переходит в состояние <code>PAUSE</code>. '
-                . 'Продолжение в приложении — Start при состоянии <code>PAUSE</code> с параметрами текущего курса и <code>InitialBit=0</code>: '
-                . 'это <code>resume_wash</code> (параметры берутся из того, что машинка сама сообщает в мониторинге; работает только из <code>PAUSE</code>, '
-                . 'на реальной машинке не проверено). <code>start_wash</code> по умолчанию шлёт <code>InitialBit=1</code>, это начало нового цикла.' : '') . '</p>';
+            $html .= self::t('HELP_NO_PAUSE_INTRO', '<p class="help-block">There are no separate &laquo;pause&raquo;/&laquo;resume&raquo; actions in <code>ControlWifi.action</code> for this model. ')
+                . ($stop ? self::t('HELP_NO_PAUSE_STOP', 'According to the LG app code, the &laquo;Pause&raquo; button sends the same <code>OperationStop</code> (in the module this is <code>stop_wash</code> / the <code>Stop</code> command): the washer enters the <code>PAUSE</code> state. Resume in the app is Start in the <code>PAUSE</code> state with the current course parameters and <code>InitialBit=0</code>: this is <code>resume_wash</code> (parameters are taken from what the washer reports in monitoring; it works only from <code>PAUSE</code>, not verified on a real washer). By default <code>start_wash</code> sends <code>InitialBit=1</code>, which starts a new cycle.') : '') . '</p>';
         }
         return $html;
     }
@@ -449,10 +464,10 @@ class LGHelp
                 $hint .= ' — ' . $script;
             }
             if (isset($course['Course'])) {
-                $hint .= '; базовый Course=' . $course['Course'];
+                $hint .= sprintf(self::t('HELP_HINT_BASE_COURSE', '; base Course=%s'), $course['Course']);
             }
             if ($defaults) {
-                $hint .= '; по умолчанию: ' . implode(', ', $defaults);
+                $hint .= sprintf(self::t('HELP_HINT_DEFAULTS', '; defaults: %s'), implode(', ', $defaults));
             }
         }
         return '<option value="' . self::esc($id) . '"' . ($selected ? ' selected' : '')
@@ -480,7 +495,7 @@ class LGHelp
         }
         $rest = array_values(array_diff(array_keys($smart), array_keys($used)));
         if ($rest) {
-            $groups[$groups ? 'Прочие' : 'Умные курсы'] = $rest;
+            $groups[$groups ? self::t('HELP_SMART_GROUP_OTHER', 'Other') : self::t('HELP_SMART_GROUP_ALL', 'Smart courses')] = $rest;
         }
         return array($smart, $groups);
     }
@@ -502,7 +517,7 @@ class LGHelp
     {
         $html = '';
         if (!empty($config['Course']) && is_array($config['Course'])) {
-            $html .= '<optgroup label="Курсы">';
+            $html .= '<optgroup label="' . self::esc(self::t('HELP_OPTGROUP_COURSES', 'Courses')) . '">';
             foreach (self::sorted($config['Course']) as $id => $course) {
                 $html .= self::course_option($id, $course, false, (string)$id === (string)($config['Config']['defaultCourseId'] ?? ''));
             }
@@ -524,8 +539,9 @@ class LGHelp
         $html = '';
         if (!empty($config['Course']) && is_array($config['Course'])) {
             $items = self::sorted($config['Course']);
-            $html .= '<div class="form-group"><label class="control-label">Course — курсы (программы) (' . count($items) . '):</label>'
-                . '<select class="form-control" style="max-width:600px">';
+            $html .= '<div class="form-group"><label class="control-label">'
+                . sprintf(self::t('HELP_COURSES_LABEL_COURSE', 'Course — courses (programs) (%d):'), count($items))
+                . '</label><select class="form-control" style="max-width:600px">';
             foreach ($items as $id => $course) {
                 $html .= self::course_option($id, $course, true);
             }
@@ -533,8 +549,9 @@ class LGHelp
         }
         if (!empty($config['SmartCourse']) && is_array($config['SmartCourse'])) {
             list($smart, $groups) = self::smart_groups($config);
-            $html .= '<div class="form-group"><label class="control-label">SmartCourse — &laquo;умные&raquo; курсы ('
-                . count($smart) . '):</label><select class="form-control" style="max-width:600px">';
+            $html .= '<div class="form-group"><label class="control-label">'
+                . sprintf(self::t('HELP_COURSES_LABEL_SMART', 'SmartCourse — &laquo;smart&raquo; courses (%d):'), count($smart))
+                . '</label><select class="form-control" style="max-width:600px">';
             foreach ($groups as $label => $ids) {
                 $html .= '<optgroup label="' . self::esc($label) . '">';
                 foreach ($ids as $id) {
@@ -542,19 +559,15 @@ class LGHelp
                 }
                 $html .= '</optgroup>';
             }
-            $html .= '</select><p class="help-block">Запускается тем же <code>start_wash()</code> — передаётся id умного курса. '
-                . 'Как в приложении LG, модуль сначала <b>скачивает</b> курс в машинку (<code>washer/courseUpdate</code>, '
-                . 'ждёт завершения по <code>washer/workList</code>) и только потом шлёт Start; слоты <code>Course</code> '
-                . '(поле <code>Course</code> записи курса) и <code>SmartCourse</code> (этот id) заполняются сами. '
-                . 'Эта цепочка собрана по коду приложения и на машинке не проверялась.</p></div>';
+            $html .= '</select><p class="help-block">'
+                . self::t('HELP_SMART_COURSES_HELP', 'Started by the same <code>start_wash()</code> — the smart course id is passed. Like in the LG app, the module first <b>downloads</b> the course into the washer (<code>washer/courseUpdate</code>, waits for <code>washer/workList</code>) and only then sends Start; the <code>Course</code> slot (the <code>Course</code> field of the course record) and <code>SmartCourse</code> (this id) are filled automatically. This chain was built from the app code and has not been verified on a real washer.')
+                . '</p></div>';
         }
         if ($html === '') {
-            return '<h4>Курсы</h4><p>В конфиге этого типа нет списков <code>Course</code>/<code>SmartCourse</code>.</p>';
+            return self::t('HELP_COURSES_NONE', '<h4>Courses</h4><p>This device type config has no <code>Course</code>/<code>SmartCourse</code> lists.</p>');
         }
-        return '<h4>Курсы этого устройства</h4>' . $html
-            . '<p class="help-block">Отдельного курса &laquo;Моя программа&raquo; в списках может не быть — тогда '
-            . 'параметры переопределяются поверх обычного курса. Всплывающая подсказка у пункта показывает '
-            . 'значения параметров курса по умолчанию.</p>';
+        return self::t('HELP_COURSES_TITLE', '<h4>Courses of this device</h4>') . $html
+            . '<p class="help-block">' . self::t('HELP_COURSES_NOTE', 'There may be no separate &laquo;My program&raquo; course in the lists — then parameters are overridden on top of the regular course. The tooltip on an item shows the course default parameter values.') . '</p>';
     }
 
     private static function value_select($name, $def)
@@ -576,9 +589,9 @@ class LGHelp
     {
         $html = '<p><code>' . self::esc($name) . '</code>'
             . (self::param_label($name) !== '' ? ' (' . self::esc(self::param_label($name)) . ')' : '')
-            . ' — не одно значение, а биты-флаги, которые складываются '
-            . '(передаётся сумма значений включённых бит):</p>'
-            . '<table class="table table-striped" style="max-width:600px"><tr><th>Бит</th><th>Значение</th><th>Флаг</th></tr>';
+            . self::t('HELP_BITS_MID', ' — not a single value but bit flags that add up (the sum of enabled bits is passed):</p>')
+            . '<table class="table table-striped" style="max-width:600px"><tr><th>' . self::esc(self::t('HELP_TH_BIT', 'Bit')) . '</th><th>'
+            . self::esc(self::t('HELP_TH_VALUE', 'Value')) . '</th><th>' . self::esc(self::t('HELP_TH_FLAG', 'Flag')) . '</th></tr>';
         $names = array();
         foreach ((array)($def['option'] ?? array()) as $bit) {
             $flag = (string)($bit['value'] ?? '');
@@ -596,27 +609,23 @@ class LGHelp
         }
         $html .= '</table>';
         if (in_array('RemoteStart', $names)) {
-            $html .= '<p class="help-block">Модуль по умолчанию включает биты <code>InitialBit</code> и <code>RemoteStart</code> '
-                . '(<code>' . self::esc($name) . '=3</code>), остальные — по умолчанию курса или явно в <code>$params</code> '
-                . 'именем флага (<code>\'' . self::esc($names[0]) . '\' =&gt; 1</code>) либо байтом целиком.</p>';
+            $html .= sprintf(self::t('HELP_INITIAL_REMOTE_NOTE', '<p class="help-block">By default the module enables the <code>InitialBit</code> and <code>RemoteStart</code> bits (<code>%s=3</code>); the rest come from the course defaults or explicitly from <code>$params</code> by flag name (<code>\'%s\' =&gt; 1</code>) or as a whole byte.</p>'),
+                self::esc($name), self::esc($names[0]));
         }
         if (in_array('ChildLock', $names)) {
-            $html .= '<p class="help-block"><code>ChildLock</code> — защита от детей на панели машинки: это статус для чтения, '
-                . 'удалённой команды снятия нет. Если по опросу она включена, <code>start_wash()</code> не шлёт Start.</p>';
+            $html .= self::t('HELP_CHILDLOCK_NOTE', '<p class="help-block"><code>ChildLock</code> — child lock on the washer panel: it is a read-only status, there is no remote unlock command. If polling shows it enabled, <code>start_wash()</code> does not send Start.</p>');
         }
         return $html;
     }
 
     private static function section_params($config)
     {
-        $html = '<h4>Параметры программы</h4>';
+        $html = self::t('HELP_PARAMS_TITLE', '<h4>Program parameters</h4>');
         $template = self::start_template($config);
         if (!$template) {
-            return $html . '<p>В конфиге нет шаблона <code>ControlWifi.action.OperationStart.data</code> — запуск '
-                . 'программы с параметрами для этого типа через модуль не описан.</p>';
+            return $html . self::t('HELP_PARAMS_NO_TEMPLATE', '<p>The config has no <code>ControlWifi.action.OperationStart.data</code> template — starting a program with parameters for this type is not described in the module.</p>');
         }
-        $html .= '<p>Данные команды Start собираются по шаблону <code>' . self::esc($template) . '</code>. '
-            . 'Каждый слот <code>{{...}}</code> берётся из <code>$params</code>, иначе из значений по умолчанию курса, иначе 0.</p>';
+        $html .= sprintf(self::t('HELP_PARAMS_TEMPLATE', '<p>Start command data is built from template <code>%s</code>. Each <code>{{...}}</code> slot comes from <code>$params</code>, otherwise from the course defaults, otherwise 0.</p>'), self::esc($template));
         foreach (self::slots($template) as $slot) {
             if ($slot == 'Course' || $slot == 'SmartCourse') {
                 continue;
@@ -629,10 +638,11 @@ class LGHelp
                 $html .= self::bit_table($config, $slot, $def);
             } else if ($type == 'Range') {
                 $html .= '<p><code>' . self::esc($slot) . '</code>'
-                    . (self::param_label($slot) !== '' ? ' (' . self::esc(self::param_label($slot)) . ')' : '') . ' — число от ' . self::esc($def['option']['min'] ?? '?')
-                    . ' до ' . self::esc($def['option']['max'] ?? '?') . ' (по умолчанию ' . self::esc($def['default'] ?? 0) . ').</p>';
+                    . (self::param_label($slot) !== '' ? ' (' . self::esc(self::param_label($slot)) . ')' : '')
+                    . sprintf(self::t('HELP_PARAM_RANGE', ' — number from %s to %s (default %s).</p>'),
+                        self::esc($def['option']['min'] ?? '?'), self::esc($def['option']['max'] ?? '?'), self::esc($def['default'] ?? 0));
             } else {
-                $html .= '<p><code>' . self::esc($slot) . '</code> — число; описания значений в конфиге нет.</p>';
+                $html .= '<p><code>' . self::esc($slot) . self::t('HELP_PARAM_NUMBER_ONLY', '</code> — number; the config has no value descriptions.</p>');
             }
         }
         return $html;
@@ -640,7 +650,7 @@ class LGHelp
 
     private static function section_examples($config, $device_id)
     {
-        $html = '<h4>Примеры вызова для этого устройства</h4>';
+        $html = self::t('HELP_EXAMPLES_TITLE', '<h4>Call examples for this device</h4>');
         $lines = array();
         $template = self::start_template($config);
         $slots = $template ? self::slots($template) : array();
@@ -661,7 +671,7 @@ class LGHelp
                 }
             }
             if ($over) {
-                $lines[] = '// то же с переопределением параметров (остальное - по умолчанию курса)';
+                $lines[] = self::t('HELP_EXAMPLE_OVERRIDE', '// same with parameter overrides (the rest - course defaults)');
                 $lines[] = 'callMethodSafe("LGsmartthinq.start_wash", array(' . $device_id . ', ' . $id . ', array(';
                 $lines = array_merge($lines, $over);
                 $lines[] = ')));';
@@ -673,23 +683,23 @@ class LGHelp
         foreach ($actions_all as $name => $action) {
             $method = self::$ACTION_METHODS[$name] ?? null;
             if ($name == 'OperationStop') {
-                $lines[] = 'callMethodSafe("LGsmartthinq.pause_wash", array(' . $device_id . '));  // пауза (та же команда OperationStop)';
+                $lines[] = 'callMethodSafe("LGsmartthinq.pause_wash", array(' . $device_id . '));' . self::t('HELP_EXAMPLE_PAUSE', '  // pause (same OperationStop command)');
                 if (isset($actions_all['OperationStart'])) {
-                    $lines[] = 'callMethodSafe("LGsmartthinq.resume_wash", array(' . $device_id . '));  // продолжить из PAUSE (Start с данными из мониторинга)';
+                    $lines[] = 'callMethodSafe("LGsmartthinq.resume_wash", array(' . $device_id . '));' . self::t('HELP_EXAMPLE_RESUME', '  // resume from PAUSE (Start with data from monitoring)');
                 }
             }
             if ($method && $method != 'start_wash') {
                 $lines[] = 'callMethodSafe("LGsmartthinq.' . $method . '", array(' . $device_id . '));  // ' . $name;
             } else if (!$method && isset($smart[$name])) {
                 $lines[] = 'callMethodSafe("LGsmartthinq.start_smart_mode", array(' . $device_id . ", '" . $smart[$name] . "'));  // " . $name
-                    . ' (готовый старт со своими параметрами из конфига модели)';
+                    . self::t('HELP_EXAMPLE_SMART_SUFFIX', ' (ready start with its own parameters from the model config)');
             }
         }
         if (!$lines) {
-            return $html . '<p>Для этого типа в конфиге нет действий, которые вызывает модуль.</p>';
+            return $html . self::t('HELP_EXAMPLES_NONE', '<p>This device type config has no actions called by the module.</p>');
         }
         return $html . '<pre>' . self::esc(implode("\n", $lines)) . '</pre>'
-            . '<p class="help-block">Остальные способы запуска (связанное свойство, кнопка на вкладке) — выше.</p>';
+            . self::t('HELP_EXAMPLES_NOTE', '<p class="help-block">Other ways to run (linked property, button on the tab) are above.</p>');
     }
 
     # Допустимые значения поля опроса одной строкой: Enum - "код = текст", Range - диапазон
@@ -708,13 +718,13 @@ class LGHelp
             return implode('; ', $parts);
         }
         if ($type == 'Range') {
-            return 'число ' . ($def['option']['min'] ?? '?') . '..' . ($def['option']['max'] ?? '?');
+            return sprintf(self::t('HELP_VALUE_RANGE', 'number %s..%s'), $def['option']['min'] ?? '?', $def['option']['max'] ?? '?');
         }
         if ($type == 'Bit') {
-            return 'биты-флаги (см. выше)';
+            return self::t('HELP_VALUE_BITS', 'bit flags (see above)');
         }
         if ($type == 'Reference') {
-            return 'код из списка ' . implode(', ', (array)($def['option'] ?? array()));
+            return sprintf(self::t('HELP_VALUE_REFERENCE', 'code from list %s'), implode(', ', (array)($def['option'] ?? array())));
         }
         return '';
     }
@@ -725,8 +735,10 @@ class LGHelp
         if (!is_array($protocol) || !$protocol) {
             return '';
         }
-        $html = '<h4>Что читает опрос устройства (вкладка &laquo;Данные&raquo;)</h4>'
-            . '<table class="table table-striped"><tr><th>Свойство</th><th>Байт</th><th>Что это</th><th>Значения</th></tr>';
+        $html = self::t('HELP_MONITORING_TITLE', '<h4>What the device poll reads (the &laquo;Data&raquo; tab)</h4>')
+            . '<table class="table table-striped"><tr><th>' . self::esc(self::t('HELP_TH_PROPERTY', 'Property')) . '</th><th>'
+            . self::esc(self::t('HELP_TH_BYTE', 'Byte')) . '</th><th>' . self::esc(self::t('HELP_TH_WHAT', 'What it is')) . '</th><th>'
+            . self::esc(self::t('HELP_TH_VALUES', 'Values')) . '</th></tr>';
         foreach ($protocol as $field) {
             if (!is_array($field) || !isset($field['value'])) {
                 continue;
@@ -736,7 +748,6 @@ class LGHelp
                 . '</td><td>' . self::esc(self::param_label($name, (string)($field['_comment'] ?? ''))) . '</td><td>'
                 . self::esc(self::value_summary($config, $name)) . '</td></tr>';
         }
-        return $html . '</table><p class="help-block">Поля-биты (<code>Option1</code>, <code>Option2</code>) '
-            . 'раскладываются в отдельные свойства по именам флагов.</p>';
+        return $html . self::t('HELP_MONITORING_NOTE', '</table><p class="help-block">Bit fields (<code>Option1</code>, <code>Option2</code>) are expanded into separate properties named after the flags.</p>');
     }
 }

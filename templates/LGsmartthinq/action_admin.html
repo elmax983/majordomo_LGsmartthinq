@@ -24,44 +24,40 @@
 </div>-->
     <div class="form-group">
         <label class="control-label"[#if !OAUTH_URL#] style="color:red;font-weight:bold"[#endif#]>
-            Authorization URL:
+            <#LANG_LGSMARTHINQ_SETUP_AUTH_URL#>
         </label>
-        <a type="text" name="api_oauth_url" href="[#OAUTH_URL#]" style="font-weight: bold;color: red;">Click me!</a>
+        <a type="text" name="api_oauth_url" href="[#OAUTH_URL#]" style="font-weight: bold;color: red;"><#LANG_LGSMARTHINQ_SETUP_CLICK_ME#></a>
     </div>
 <div class="form-group">
  <label class="control-label"[#if !API_REDIRECTED_URL#] style="color:red;font-weight:bold"[#endif#]>
-Redirected url*:
+<#LANG_LGSMARTHINQ_SETUP_REDIRECTED_URL#>
  </label>
  <div class="controls"><input type="text" name="api_redirected_url" value="[#API_REDIRECTED_URL#]" class="input"></div>
 </div>
     <div class="form-group">
         <label class="control-label"[#if !API_COUNTRY#] style="color:red;font-weight:bold"[#endif#]>
-            Country(Example: RU)*:
+            <#LANG_LGSMARTHINQ_SETUP_COUNTRY#>
         </label>
         <div class="controls"><input type="text" name="api_country" value="[#API_COUNTRY#]" class="input"></div>
     </div>
     <div class="form-group">
         <label class="control-label"[#if !API_LANGUAGE#] style="color:red;font-weight:bold"[#endif#]>
-            Language (Example: ru-RU)*:
+            <#LANG_LGSMARTHINQ_SETUP_LANGUAGE#>
         </label>
         <div class="controls"><input type="text" name="api_language" value="[#API_LANGUAGE#]" class="input"></div>
     </div>
     <div class="form-group">
         <label class="control-label">
-            Refresh period(sec):
+            <#LANG_LGSMARTHINQ_SETUP_REFRESH_PERIOD#>
         </label>
         <div class="controls"><input type="text" name="api_refresh_period" value="[#API_REFRESH_PERIOD#]" class="input"></div>
     </div>
     <div class="form-group">
         <label class="control-label" style="color:red;font-weight:bold; height: 100px;">
-            All fields with '*' are required!
+            <#LANG_LGSMARTHINQ_SETUP_REQUIRED#>
         </label>
         <labelbr>
-            1. Enter yours country and language first<br/>
-            2. Click button "Update"<br/>
-            3. Go to the link "Authorization URL"<br/>
-            4. Enter redirected url<br/>
-            5. Click button "Update"<br/>
+            <#LANG_LGSMARTHINQ_SETUP_STEPS#>
         </label>
     </div>
 <div class="form-actions">
@@ -76,11 +72,9 @@ Redirected url*:
 <form action="?" method="post" class="form-inline" style="margin:10px 0 15px">
  <input type="hidden" name="view_mode" value="update_debug">
  <label><input type="checkbox" name="api_debug" value="1"[#if API_DEBUG#] checked[#endif#] onchange="this.form.submit()">
-  Режим отладки: писать в лог (debmes, канал lgsmarthinq) и в консоль демона</label>
- <button type="submit" class="btn btn-default btn-sm">Сохранить</button>
- <div class="help-block">Выключено - модуль ничего не пишет ни в лог, ни в консоль (ошибки видны в свойстве
- устройства ApiError на вкладке "Данные"). Токены и заголовки запросов в лог не попадают в любом режиме.
- Сохраняется отдельно от настроек выше: токены и остальные настройки не затрагиваются.</div>
+  <#LANG_LGSMARTHINQ_DEBUG_MODE#></label>
+ <button type="submit" class="btn btn-default btn-sm"><#LANG_LGSMARTHINQ_SAVE#></button>
+ <div class="help-block"><#LANG_LGSMARTHINQ_DEBUG_HELP#></div>
 </form>
 </div>
  <!-- action usual -->
@@ -102,7 +96,7 @@ Redirected url*:
    <a href="?data_source=<#DATA_SOURCE#>&view_mode=<#VIEW_MODE#>&id=<#ID#>&tab=data">&#060#LANG_DATA#&#062</a>
   </li>
   <li[#if TAB="help"#] class="active"[#endif#]>
-   <a href="?data_source=<#DATA_SOURCE#>&view_mode=<#VIEW_MODE#>&id=<#ID#>&tab=help">Описание работы</a>
+   <a href="?data_source=<#DATA_SOURCE#>&view_mode=<#VIEW_MODE#>&id=<#ID#>&tab=help"><#LANG_LGSMARTHINQ_TAB_HELP#></a>
   </li>
 </ul>
 &nbsp;<br/>

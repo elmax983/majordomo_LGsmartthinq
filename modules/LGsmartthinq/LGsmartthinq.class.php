@@ -10,6 +10,7 @@
 //
 
 require DIR_MODULES . '/LGsmartthinq/LGAPI.php';
+include_once(dirname(__FILE__) . '/LGsmartthinq_text.inc.php');
 
 class LGsmartthinq extends module
 {
@@ -32,6 +33,11 @@ class LGsmartthinq extends module
         $this->module_category = "<#LANG_SECTION_DEVICES#>";
         $this->api = new LGAPI(Null, Null, Null, Null, Null);
         $this->checkInstalled();
+    }
+
+    function t($key, $default = '')
+    {
+        return lg_smartthinq_text($key, $default);
     }
 
     /**
@@ -942,7 +948,7 @@ class LGsmartthinq extends module
             $count = (int)($prop['MissingCount']['VALUE'] ?? 0) + 1;
             $this->set_device_property($row['ID'], 'MissingCount', $count, $prop);
             if ($count >= self::MISSING_CYCLES) {
-                $message = 'Устройство отсутствует в аккаунте LG (удалено или перепривязано в приложении ThinQ)';
+                $message = $this->t('LGSMARTHINQ_ERR_MISSING_DEVICE', 'Device is missing from the LG account (removed or relinked in the ThinQ app)');
                 if ($count == self::MISSING_CYCLES) {
                     $this->debug_log("device_id=" . $row['ID'] . " (deviceId=" . $row['DEVICE_ID'] . "): $message");
                 }

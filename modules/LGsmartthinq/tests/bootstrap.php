@@ -7,6 +7,8 @@ ini_set('display_errors', '1');
 define('MODULE_DIR', dirname(__DIR__));   # modules/LGsmartthinq
 define('ROOT_DIR', dirname(__DIR__, 3));   # корень репозитория (он же корень Majordomo)
 define('DIR_MODULES', ROOT_DIR . '/modules');
+if (!defined('ROOT')) define('ROOT', ROOT_DIR . '/');
+if (!defined('SETTINGS_SITE_LANGUAGE')) define('SETTINGS_SITE_LANGUAGE', 'ru');
 
 $GLOBALS['TEST_LOG'] = array();      # debmes
 $GLOBALS['TEST_DB'] = array();       # таблицы: имя => [id => строка]
